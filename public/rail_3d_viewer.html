@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>IYPT 2027 #8 — Full 3D Assembly (WebGL Z-Buffer)</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --border:#334155; --fg:#f8fafc; --muted:#94a3b8; --primary:#38bdf8; }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:12px; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,sans-serif; user-select:none; }
+    .wrap { max-width:1220px; margin:0 auto; display:flex; flex-direction:column; gap:10px; }
+    .bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:13px; }
+    .group { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    button { border:1px solid var(--border); background:#0f172a; color:var(--fg); padding:6px 11px; border-radius:7px; cursor:pointer; font-size:12px; font-weight:600; transition:0.15s; }
+    button:hover { border-color:var(--primary); }
+    button.active { background:#0c4a6e; border-color:var(--primary); color:#f0f9ff; }
+    button.play { background:var(--primary); color:#0f172a; border-color:var(--primary); }
+    label { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; }
+    input[type="range"] { accent-color:var(--primary); width:108px; }
+    .val { font-family:ui-monospace,monospace; color:var(--fg); min-width:48px; }
+    .canvas-box { position:relative; background:#0b1120; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    canvas { width:100%; height:580px; display:block; cursor:grab; }
+    canvas:active { cursor:grabbing; }
+    .hud-bl { position:absolute; bottom:10px; left:12px; font-size:12px; color:var(--muted); background:rgba(15,23,42,0.85); padding:5px 9px; border-radius:6px; pointer-events:none; }
+    .hud-tr { position:absolute; top:10px; right:12px; width:278px; background:rgba(30,41,59,0.90); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:12px; line-height:1.5; pointer-events:none; }
+    .hud-tr h3 { margin:0 0 4px 0; font-size:13px; color:var(--primary); }
+    .hud-tr .kv { display:flex; justify-content:space-between; color:var(--muted); }
+    .hud-tr .kv b { color:var(--fg); font-family:ui-monospace,monospace; }
+    .legend { display:flex; flex-wrap:wrap; gap:13px; font-size:12px; color:var(--muted); padding:0 4px; }
+    .dot { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:middle; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <div class="group">
+        <button id="viewFull" class="active">เต็มระบบ (Full System)</button>
+        <button id="viewHead">ซูมหัวปรับองศา (Chalk Head)</button>
+        <button id="viewMotor">ซูมมอเตอร์ & ราง (Drive)</button>
+        <button id="viewTension">ซูมตัวตั้งตึง (Tensioner)</button>
+        <button id="viewExplode">ระเบิดชุดจับชอล์ก (Explode)</button>
+      </div>
+      <div class="group">
+        <button id="playBtn" class="play">Pause</button>
+        <button id="resetView">Reset View</button>
+      </div>
+    </div>
+
+    <div class="bar">
+      <div class="group">
+        <label>เลื่อนกระดาน
+          <input id="posSlider" type="range" min="10" max="210" value="110" />
+          <span id="posVal" class="val">110 mm</span>
+        </label>
+        <label>มุมชอล์ก θ (หมุนได้ 2 ทาง)
+          <input id="thetaSlider" type="range" min="15" max="165" value="45" style="width:130px" />
+          <span id="thetaVal" class="val" style="min-width:92px">45° (ขวา +45°)</span>
+        </label>
+        <button id="angRight" style="padding:4px 8px">45° ขวา</button>
+        <button id="angVert" style="padding:4px 8px">90° ตรง</button>
+        <button id="angLeft" style="padding:4px 8px">135° ซ้าย</button>
+        <label>ชอล์กโผล่ L
+          <input id="lenSlider" type="range" min="15" max="35" value="28" />
+          <span id="lenVal" class="val">28 mm</span>
+        </label>
+      </div>
+      <div class="group">
+        <label><input id="showBoard" type="checkbox" checked /> กระดานดำ 600×400</label>
+        <label><input id="showHolder" type="checkbox" checked /> ชุดจับชอล์กไม้บรรทัด</label>
+      </div>
+    </div>
+
+    <div class="canvas-box">
+      <canvas id="glcv"></canvas>
+      <div class="hud-tr">
+        <h3>IYPT #8 — Full 3D (WebGL Z-Buffer)</h3>
+        <div class="kv"><span>ตำแหน่งกระดาน X:</span><b id="stPos">110 mm</b></div>
+        <div class="kv"><span>มุมหัวจับชอล์ก θ:</span><b id="stTheta">45° (ขวา +45°)</b></div>
+        <div class="kv"><span>ความสูงไม้บรรทัด Z:</span><b id="stRulerZ">134.5 mm</b></div>
+        <div class="kv"><span>ชอล์กโผล่ด้านเดียว L:</span><b id="stL">28 mm</b></div>
+        <div class="kv"><span>จุดสัมผัสชอล์ก X:</span><b id="stTipX">395.4 mm</b></div>
+      </div>
+      <div class="hud-bl">ลากซ้าย: หมุน 3D · ลากขวา/Shift+ลาก: เลื่อนมุม · ลูกกลิ้ง: ซูม · WebGL Depth Buffer</div>
+    </div>
+
+    <div class="legend">
+      <span><span class="dot" style="background:#0ea5e9"></span>V-Rail (6×240mm)</span>
+      <span><span class="dot" style="background:#10b981"></span>4× Sliders + Belt Clamp + ปลอกชอล์กปิดท้าย</span>
+      <span><span class="dot" style="background:#f59e0b"></span>NEMA 17 Mount + หัวสเกลปรับมุม</span>
+      <span><span class="dot" style="background:#8b5cf6"></span>Idler + M4 Belt Tensioner</span>
+      <span><span class="dot" style="background:#cbd5e1"></span>ไม้บรรทัดเหล็ก 30 cm + 17× ลูกปืน 608ZZ</span>
+      <span><span class="dot" style="background:#ec4899"></span>แผ่นประกับหนีบ (×2) + ตัวตั้งตึง</span>
+      <span><span class="dot" style="background:#38bdf8"></span>เสาฐานปรับแกน Z</span>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('glcv');
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: false, depth: true });
+    if (!gl) { document.body.innerHTML = '<h2 style="color:#f87171;padding:24px">WebGL unavailable</h2>'; throw new Error('No WebGL'); }
+
+    const VS_MESH = `attribute vec3 aPos; attribute vec3 aNorm; uniform mat4 uModel; uniform mat4 uVP; varying vec3 vWorldPos; varying vec3 vNorm;
+      void main(){ vec4 wp = uModel * vec4(aPos,1.0); vWorldPos = wp.xyz; vNorm = mat3(uModel)*aNorm; gl_Position = uVP * wp; }`;
+    const FS_MESH = `precision mediump float; uniform vec3 uColor; uniform vec3 uCamPos; uniform int uMat; varying vec3 vWorldPos; varying vec3 vNorm;
+      void main(){ vec3 n = normalize(vNorm); if(!gl_FrontFacing) n = -n;
+        vec3 l1 = normalize(vec3(0.45,-0.52,0.78)), l2 = normalize(vec3(-0.60,0.55,0.42)), vd = normalize(uCamPos-vWorldPos);
+        float d1 = max(dot(n,l1),0.0), d2 = max(dot(n,l2),0.0), hemi = 0.5+0.5*n.z;
+        vec3 h1 = normalize(l1+vd);
+        float sp = (uMat==1)?36.0:(uMat==0?18.0:8.0), ss = (uMat==1)?0.55:(uMat==0?0.14:(uMat==3?0.03:0.05));
+        float spec = pow(max(dot(n,h1),0.0),sp)*ss;
+        float lit = mix(0.24,0.40,hemi) + 0.62*d1 + 0.24*d2;
+        if(uMat==3) lit = mix(0.45,0.85,lit*0.75); if(uMat==4) lit = mix(0.72,1.05,lit*0.75);
+        gl_FragColor = vec4(clamp(uColor*lit + vec3(spec), 0.0, 1.0), 1.0); }`;
+    const VS_LINE = `attribute vec3 aPos; uniform mat4 uVP; void main(){ gl_Position = uVP * vec4(aPos,1.0); }`;
+    const FS_LINE = `precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor = uColor; }`;
+
+    function comp(t, s){ const sh = gl.createShader(t); gl.shaderSource(sh,s); gl.compileShader(sh); return sh; }
+    function prog(v, f){ const p = gl.createProgram(); gl.attachShader(p,comp(gl.VERTEX_SHADER,v)); gl.attachShader(p,comp(gl.FRAGMENT_SHADER,f)); gl.linkProgram(p); return p; }
+    const pMesh = prog(VS_MESH, FS_MESH), pLine = prog(VS_LINE, FS_LINE);
+    const lM = { aPos:gl.getAttribLocation(pMesh,'aPos'), aNorm:gl.getAttribLocation(pMesh,'aNorm'), uModel:gl.getUniformLocation(pMesh,'uModel'), uVP:gl.getUniformLocation(pMesh,'uVP'), uColor:gl.getUniformLocation(pMesh,'uColor'), uCamPos:gl.getUniformLocation(pMesh,'uCamPos'), uMat:gl.getUniformLocation(pMesh,'uMat') };
+    const lL = { aPos:gl.getAttribLocation(pLine,'aPos'), uVP:gl.getUniformLocation(pLine,'uVP'), uColor:gl.getUniformLocation(pLine,'uColor') };
+
+    const M4 = {
+      ident: () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]),
+      mul(a,b){ const o=new Float32Array(16); for(let c=0;c<4;c++)for(let r=0;r<4;r++) o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]; return o; },
+      translate:(x,y,z)=>new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]),
+      scale:(sx,sy,sz)=>new Float32Array([sx,0,0,0, 0,sy,0,0, 0,0,sz,0, 0,0,0,1]),
+      perspective(fovy,asp,near,far){ const f=1/Math.tan(fovy/2), nf=1/(near-far); return new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]); },
+      lookAt(e,t,u){ let zx=e[0]-t[0],zy=e[1]-t[1],zz=e[2]-t[2], zl=Math.hypot(zx,zy,zz)||1; zx/=zl;zy/=zl;zz/=zl;
+        let xx=u[1]*zz-u[2]*zy, xy=u[2]*zx-u[0]*zz, xz=u[0]*zy-u[1]*zx, xl=Math.hypot(xx,xy,xz)||1; xx/=xl;xy/=xl;xz/=xl;
+        let yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+        return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xx*e[0]+xy*e[1]+xz*e[2]),-(yx*e[0]+yy*e[1]+yz*e[2]),-(zx*e[0]+zy*e[1]+zz*e[2]),1]); }
+    };
+
+    function uploadTris(arr){
+      const n = arr.length/9, buf = new Float32Array(n*18);
+      for(let i=0;i<n;i++){
+        const b=i*9, x0=arr[b],y0=arr[b+1],z0=arr[b+2], x1=arr[b+3],y1=arr[b+4],z1=arr[b+5], x2=arr[b+6],y2=arr[b+7],z2=arr[b+8];
+        let nx=(y1-y0)*(z2-z0)-(z1-z0)*(y2-y0), ny=(z1-z0)*(x2-x0)-(x1-x0)*(z2-z0), nz=(x1-x0)*(y2-y0)-(y1-y0)*(x2-x0);
+        const nl=Math.hypot(nx,ny,nz)||1; nx/=nl;ny/=nl;nz/=nl;
+        const o=i*18;
+        buf[o]=x0;buf[o+1]=y0;buf[o+2]=z0;buf[o+3]=nx;buf[o+4]=ny;buf[o+5]=nz;
+        buf[o+6]=x1;buf[o+7]=y1;buf[o+8]=z1;buf[o+9]=nx;buf[o+10]=ny;buf[o+11]=nz;
+        buf[o+12]=x2;buf[o+13]=y2;buf[o+14]=z2;buf[o+15]=nx;buf[o+16]=ny;buf[o+17]=nz;
+      }
+      const vbo=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vbo); gl.bufferData(gl.ARRAY_BUFFER,buf,gl.STATIC_DRAW);
+      return {vbo, count:n*3};
+    }
+
+    function pushBox(arr,x0,x1,y0,y1,z0,z1){
+      const p=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+      for(const [a,b,c] of [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[2,3,7],[2,7,6],[0,4,7],[0,7,3],[1,2,6],[1,6,5]]) arr.push(...p[a],...p[b],...p[c]);
+    }
+    function pushArcY(arr,cx,cz,y0,y1,ri,ro,d0,d1,steps=32){
+      for(let i=0;i<steps;i++){
+        const a0=(d0+(d1-d0)*i/steps)*Math.PI/180, a1=(d0+(d1-d0)*(i+1)/steps)*Math.PI/180;
+        const xi0=cx+ri*Math.cos(a0),zi0=cz+ri*Math.sin(a0), xi1=cx+ri*Math.cos(a1),zi1=cz+ri*Math.sin(a1);
+        const xo0=cx+ro*Math.cos(a0),zo0=cz+ro*Math.sin(a0), xo1=cx+ro*Math.cos(a1),zo1=cz+ro*Math.sin(a1);
+        arr.push(xi0,y1,zi0, xo1,y1,zo1, xo0,y1,zo0,  xi0,y1,zi0, xi1,y1,zi1, xo1,y1,zo1);
+        arr.push(xi0,y0,zi0, xo0,y0,zo0, xo1,y0,zo1,  xi0,y0,zi0, xo1,y0,zo1, xi1,y0,zi1);
+        arr.push(xo0,y0,zo0, xo0,y1,zo0, xo1,y1,zo1,  xo0,y0,zo0, xo1,y1,zo1, xo1,y0,zo1);
+        arr.push(xi0,y0,zi0, xi1,y1,zi1, xi0,y1,zi0,  xi0,y0,zi0, xi1,y0,zi1, xi1,y1,zi1);
+      }
+    }
+
+    const MESH = {};
+    { const a=[]; pushBox(a,0,1,0,1,0,1); MESH.box=uploadTris(a); }
+    { const a=[]; for(let i=0;i<22;i++){ const a0=2*Math.PI*i/22,a1=2*Math.PI*(i+1)/22,x0=Math.cos(a0),y0=Math.sin(a0),x1=Math.cos(a1),y1=Math.sin(a1);
+      a.push(x0,y0,0,x1,y1,0,x1,y1,1, x0,y0,0,x1,y1,1,x0,y0,1, 0,0,1,x0,y0,1,x1,y1,1, 0,0,0,x1,y1,0,x0,y0,0); } MESH.cylZ=uploadTris(a); }
+    { const a=[]; for(let i=0;i<20;i++){ const a0=2*Math.PI*i/20,a1=2*Math.PI*(i+1)/20,x0=Math.cos(a0),z0=Math.sin(a0),x1=Math.cos(a1),z1=Math.sin(a1);
+      a.push(x0,0,z0,x1,0,z1,x1,1,z1, x0,0,z0,x1,1,z1,x0,1,z0, 0,1,0,x0,1,z0,x1,1,z1, 0,0,0,x1,0,z1,x0,0,z0); } MESH.cylY=uploadTris(a); }
+    { const a=[]; for(let i=0;i<20;i++){ const a0=2*Math.PI*i/20,a1=2*Math.PI*(i+1)/20,y0=Math.cos(a0),z0=Math.sin(a0),y1=Math.cos(a1),z1=Math.sin(a1);
+      a.push(0,y0,z0,1,y0,z0,1,y1,z1, 0,y0,z0,1,y1,z1,0,y1,z1, 1,0,0,1,y0,z0,1,y1,z1, 0,0,0,0,y1,z1,0,y0,z0); } MESH.cylX=uploadTris(a); }
+
+    // Upper-semicircle Protractor + Ticks
+    { const a=[], b=[];
+      pushBox(a,-24.5,24.5,-6,22,-6,0); pushBox(a,-24.5,24.5,22,28,-15,0);
+      pushArcY(a,0,-53,22,28,10,21.7,-2,182,36);
+      pushArcY(a,0,-53,22,28,26.3,47,-2,182,48);
+      for(let deg=15;deg<=165;deg+=5){
+        const maj=(deg%15===0);
+        pushArcY(b,0,-53,20.8,22,30.5,maj?36:33.5,deg-0.9,deg+0.9,1);
+      }
+      MESH.protBody=uploadTris(a); MESH.protTicks=uploadTris(b);
+    }
+
+    const gridVerts=[];
+    for(let gx=-120;gx<=800;gx+=40) gridVerts.push(gx,-240,-0.2,gx,340,-0.2);
+    for(let gy=-240;gy<=340;gy+=40) gridVerts.push(-120,gy,-0.2,800,gy,-0.2);
+    const gridVbo=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,gridVbo); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(gridVerts),gl.STATIC_DRAW);
+    const dynVbo=gl.createBuffer();
+
+    let viewMode='full', slideX=110, playing=true, dir=1, thetaDeg=45, stickOut=28, showBoard=true, showHolder=true;
+    let yaw=-1.12, pitch=0.44, dist=940, target=[350,35,52], dragMode=null, lx=0, ly=0;
+
+    function setViewMode(m){
+      viewMode=m;
+      for(const [id,k] of [['viewFull','full'],['viewHead','head'],['viewMotor','motor'],['viewTension','tension'],['viewExplode','explode']]) document.getElementById(id).className=(m===k)?'active':'';
+      if(m==='head'){ yaw=-1.52; pitch=0.14; dist=240; target=[360,15,92]; }
+      else if(m==='motor'){ yaw=-2.35; pitch=0.42; dist=420; target=[40,0,30]; }
+      else if(m==='tension'){ yaw=-0.68; pitch=0.42; dist=270; target=[754,0,22]; }
+      else if(m==='explode'){ yaw=-1.05; pitch=0.36; dist=460; target=[365,115,95]; }
+      else { yaw=-1.12; pitch=0.44; dist=940; target=[350,35,52]; }
+    }
+    ['viewFull','viewHead','viewMotor','viewTension','viewExplode'].forEach((id,i)=>{
+      const keys=['full','head','motor','tension','explode'];
+      document.getElementById(id).onclick=()=>setViewMode(keys[i]);
+    });
+    document.getElementById('resetView').onclick=()=>setViewMode(viewMode);
+
+    function fmtTheta(d){ return d===90?'90° (ตั้งฉาก)':(d<90?`${d}° (ขวา +${90-d}°)`:`${d}° (ซ้าย -${d-90}°)`); }
+    function setTheta(d){ thetaDeg=d; document.getElementById('thetaSlider').value=d; document.getElementById('thetaVal').textContent=fmtTheta(d); }
+    document.getElementById('thetaSlider').oninput=e=>setTheta(+e.target.value);
+    document.getElementById('angRight').onclick=()=>setTheta(45);
+    document.getElementById('angVert').onclick=()=>setTheta(90);
+    document.getElementById('angLeft').onclick=()=>setTheta(135);
+    document.getElementById('lenSlider').oninput=e=>{ stickOut=+e.target.value; document.getElementById('lenVal').textContent=stickOut+' mm'; };
+    document.getElementById('posSlider').oninput=e=>{ playing=false; document.getElementById('playBtn').textContent='Play'; slideX=+e.target.value; document.getElementById('posVal').textContent=slideX+' mm'; };
+    document.getElementById('playBtn').onclick=()=>{ playing=!playing; document.getElementById('playBtn').textContent=playing?'Pause':'Play'; };
+    document.getElementById('showBoard').onchange=e=>showBoard=e.target.checked;
+    document.getElementById('showHolder').onchange=e=>showHolder=e.target.checked;
+
+    canvas.addEventListener('contextmenu',e=>e.preventDefault());
+    canvas.addEventListener('mousedown',e=>{ dragMode=(e.button===2||e.shiftKey)?'pan':'orbit'; lx=e.clientX; ly=e.clientY; });
+    window.addEventListener('mouseup',()=>dragMode=null);
+    window.addEventListener('mousemove',e=>{
+      if(!dragMode) return; const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY;
+      if(dragMode==='orbit'){ yaw-=dx*0.008; pitch=Math.max(-1.42,Math.min(1.42,pitch+dy*0.008)); }
+      else{ const s=dist*0.0014; target[0]-=dx*(-Math.sin(yaw))*s; target[1]-=dx*Math.cos(yaw)*s; target[2]+=dy*s; }
+    });
+    canvas.addEventListener('wheel',e=>{ e.preventDefault(); dist=Math.max(120,Math.min(2200,dist*(e.deltaY>0?1.09:0.91))); },{passive:false});
+
+    function hexRgb(h){ const n=parseInt(h.slice(1),16); return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255]; }
+    function drawMesh(m, mat, hex, mt=0){
+      gl.bindBuffer(gl.ARRAY_BUFFER,m.vbo);
+      gl.enableVertexAttribArray(lM.aPos); gl.vertexAttribPointer(lM.aPos,3,gl.FLOAT,false,24,0);
+      gl.enableVertexAttribArray(lM.aNorm); gl.vertexAttribPointer(lM.aNorm,3,gl.FLOAT,false,24,12);
+      gl.uniformMatrix4fv(lM.uModel,false,mat); gl.uniform3fv(lM.uColor,hexRgb(hex)); gl.uniform1i(lM.uMat,mt);
+      gl.drawArrays(gl.TRIANGLES,0,m.count);
+    }
+    const drawBox=(x0,x1,y0,y1,z0,z1,c,mt=0)=>drawMesh(MESH.box,M4.mul(M4.translate(x0,y0,z0),M4.scale(x1-x0,y1-y0,z1-z0)),c,mt);
+    const drawCylX=(x0,x1,cy,cz,r,c,mt=1)=>drawMesh(MESH.cylX,M4.mul(M4.translate(x0,cy,cz),M4.scale(x1-x0,r,r)),c,mt);
+    const drawCylY=(cx,y0,y1,cz,r,c,mt=1)=>drawMesh(MESH.cylY,M4.mul(M4.translate(cx,y0,cz),M4.scale(r,y1-y0,r)),c,mt);
+    const drawCylZ=(cx,cy,z0,z1,r,c,mt=4)=>drawMesh(MESH.cylZ,M4.mul(M4.translate(cx,cy,z0),M4.scale(r,r,z1-z0)),c,mt);
+    const draw608=(cx,cy,cz)=>{ drawCylY(cx,cy-3.5,cy+3.5,cz,11,'#cbd5e1',1); drawCylY(cx,cy-3.7,cy+3.7,cz,7.5,'#475569',1); };
+
+    function sleeveMat(Px,Py,Pz,tRad){
+      const ct=Math.cos(tRad), st=Math.sin(tRad);
+      return new Float32Array([st,0,ct,0, 0,1,0,0, ct,0,-st,0, Px-34*ct,Py,Pz+34*st,1]);
+    }
+
+    function draw(){
+      const dpr=Math.min(window.devicePixelRatio||1,2), w=canvas.clientWidth, h=canvas.clientHeight;
+      if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){ canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr); }
+      if(playing && viewMode!=='explode'){
+        slideX+=dir*1.4; if(slideX>=210){slideX=210;dir=-1;} if(slideX<=10){slideX=10;dir=1;}
+        document.getElementById('posSlider').value=Math.round(slideX); document.getElementById('posVal').textContent=Math.round(slideX)+' mm';
+      }
+      const tRad=thetaDeg*Math.PI/180, rx=360, Pz=46.1+(22+stickOut)*Math.sin(tRad), rulerZ=Pz+53, tipX=rx+(22+stickOut)*Math.cos(tRad), exp=viewMode==='explode'?1:0;
+      document.getElementById('stPos').textContent=Math.round(slideX)+' mm';
+      document.getElementById('stTheta').textContent=fmtTheta(thetaDeg);
+      document.getElementById('stRulerZ').textContent=rulerZ.toFixed(1)+' mm';
+      document.getElementById('stL').textContent=stickOut+' mm';
+      document.getElementById('stTipX').textContent=tipX.toFixed(1)+' mm';
+
+      gl.viewport(0,0,canvas.width,canvas.height); gl.clearColor(0.043,0.067,0.125,1);
+      gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+
+      const eye=[target[0]+dist*Math.cos(pitch)*Math.cos(yaw), target[1]+dist*Math.cos(pitch)*Math.sin(yaw), target[2]+dist*Math.sin(pitch)];
+      const vp=M4.mul(M4.perspective(38*Math.PI/180,canvas.width/canvas.height,10,5000), M4.lookAt(eye,target,[0,0,1]));
+
+      gl.useProgram(pLine); gl.uniformMatrix4fv(lL.uVP,false,vp);
+      gl.bindBuffer(gl.ARRAY_BUFFER,gridVbo); gl.enableVertexAttribArray(lL.aPos); gl.vertexAttribPointer(lL.aPos,3,gl.FLOAT,false,0,0);
+      gl.uniform4f(lL.uColor,0.58,0.64,0.72,0.16); gl.drawArrays(gl.LINES,0,gridVerts.length/3);
+
+      gl.useProgram(pMesh); gl.uniformMatrix4fv(lM.uVP,false,vp); gl.uniform3fv(lM.uCamPos,eye);
+
+      if(!exp){
+        for(const ry of [-95,95]){
+          for(let s=0;s<3;s++){
+            const c=s===1?'#0284c7':'#0ea5e9';
+            drawBox(s*240,s*240+240,ry-25,ry+25,0,5,c,0);
+            drawBox(s*240,s*240+240,ry-12,ry+12,5,22,c,0);
+          }
+        }
+        // NEMA 17 Mount + Motor + ESP32
+        drawBox(-56,0,-123,123,0,5,'#f59e0b',0);
+        drawBox(-56,-46,-26,26,5,50,'#f59e0b',0);
+        drawBox(-90,-64,-21.1,21.1,3.85,46.15,'#1e293b',1);
+        drawBox(-64,-56,-21.1,21.1,3.85,46.15,'#94a3b8',1);
+        drawCylX(-54,-26,0,25,2.5,'#e2e8f0',1);
+        drawCylX(-42,-32,0,25,6.8,'#cbd5e1',1);
+        drawBox(-90,-35,-90,-45,0,14,'#0f766e',0);
+
+        // Idler Mount + Tensioner
+        drawBox(720,788,-123,123,0,8,'#8b5cf6',0);
+        drawBox(734,780,-20,-13.3,8,34,'#8b5cf6',0);
+        drawBox(734,780,13.3,20,8,34,'#8b5cf6',0);
+        drawBox(780,788,-20,20,8,34,'#8b5cf6',0);
+        const tx=738;
+        drawBox(tx,tx+34,-13,13,8.2,34,'#ec4899',0);
+        draw608(tx+11,0,22);
+        drawCylY(tx+11,-12.8,12.8,22,3.85,'#e2e8f0',1);
+        drawCylX(tx+25,794,0,22,2.1,'#e2e8f0',1);
+
+        // GT2 Belt
+        drawBox(-36,tx+11,-3,3,31.2,32.6,'#1e293b',3);
+        drawBox(-36,tx+11,-3,3,16.5,18.0,'#334155',3);
+
+        // 4x Sliders + 16x 608ZZ + Belt Clamp
+        for(const ry of [-95,95]){
+          for(const sx of [slideX+20,slideX+420]){
+            drawBox(sx,sx+80,ry-32,ry+32,28,35,'#10b981',0);
+            drawBox(sx,sx+80,ry-29,ry-22,8,28,'#10b981',0);
+            drawBox(sx,sx+80,ry+22,ry+29,8,28,'#10b981',0);
+            for(const xb of [18,62]){ draw608(sx+xb,ry-17.8,16); draw608(sx+xb,ry+17.8,16); }
+          }
+        }
+        drawBox(slideX+235,slideX+285,-20,20,28,35,'#10b981',0);
+        drawBox(slideX+246,slideX+274,-10,10,12,28,'#059669',0);
+
+        // Blackboard 600x400
+        if(showBoard){
+          const bx0=slideX-40, bx1=slideX+560;
+          drawBox(bx0+18,bx1-18,-182,182,36.1,46,'#1e293b',3);
+          drawBox(bx0,bx1,-200,-182,35.1,49.1,'#b45309',2);
+          drawBox(bx0,bx1,182,200,35.1,49.1,'#b45309',2);
+          drawBox(bx0,bx0+18,-182,182,35.1,49.1,'#92400e',2);
+          drawBox(bx1-18,bx1,-182,182,35.1,49.1,'#92400e',2);
+          for(let dx=28;dx<=540;dx+=18){
+            const xw=bx0+dx;
+            if(thetaDeg<=90?(xw>=tipX&&xw<=bx1-24):(xw<=tipX&&xw>=bx0+24)) drawCylZ(xw,2.35,46.05,46.55,2.4,'#f8fafc',4);
+          }
+        }
+      }
+
+      if(showHolder){
+        const rZ=rulerZ+exp*18;
+        drawBox(rx-14,rx+14,-8,292,rZ+0.08,rZ+1.08,'#cbd5e1',1);
+        drawMesh(MESH.protBody,M4.translate(rx,-2,rulerZ),'#d97706',0);
+        drawMesh(MESH.protTicks,M4.translate(rx,-2,rulerZ),'#fef3c7',4);
+        drawBox(rx-24.5,rx+24.5,-8,20,rulerZ+1.15+exp*34,rulerZ+7.15+exp*34,'#ec4899',0);
+        drawBox(rx-24.5,rx+24.5,221,249,rulerZ+1.15+exp*34,rulerZ+7.15+exp*34,'#ec4899',0);
+
+        const sleeveY=2.35-exp*34, sm=sleeveMat(rx,sleeveY,Pz,tRad);
+        drawMesh(MESH.box,M4.mul(sm,M4.mul(M4.translate(-10,-10,0),M4.scale(20,20,56))),'#10b981',0);
+        const zEnd=56+stickOut+exp*26, zStart=Math.max(8.2,zEnd-76);
+        drawMesh(MESH.cylZ,M4.mul(sm,M4.mul(M4.translate(0,0,zStart),M4.scale(4.5,4.5,zEnd-zStart))),'#f8fafc',4);
+
+        drawCylY(rx,13-exp*12,30,Pz,2.1,'#e2e8f0',1);
+        const lx2=rx-24*Math.cos(tRad), lz2=Pz+24*Math.sin(tRad);
+        drawCylY(lx2,13-exp*12,32,lz2,2.1,'#e2e8f0',1);
+
+        // Stand Pillar & Carriage
+        drawBox(rx-32,rx+32,233,297,0,8,'#0284c7',0);
+        drawBox(rx-13,rx+13,255,275,8,180,'#0284c7',0);
+        drawBox(rx-19.5,rx+19.5,248.5,281.5,rulerZ-26,rulerZ,'#38bdf8',0);
+        drawBox(rx-24.5,rx+24.5,221,249,rulerZ-6,rulerZ,'#38bdf8',0);
+
+        const ticks=[];
+        for(let ry=2;ry<=282;ry+=10){ const ln=(ry+8)%50===0?11:6; ticks.push(rx-14,ry,rZ+1.18,rx-14+ln,ry,rZ+1.18); }
+        gl.useProgram(pLine); gl.uniformMatrix4fv(lL.uVP,false,vp);
+        gl.bindBuffer(gl.ARRAY_BUFFER,dynVbo); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(ticks),gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(lL.aPos); gl.vertexAttribPointer(lL.aPos,3,gl.FLOAT,false,0,0);
+        gl.uniform4f(lL.uColor,0.15,0.20,0.28,1); gl.drawArrays(gl.LINES,0,ticks.length/3);
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>

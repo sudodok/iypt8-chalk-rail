@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>IYPT 2027 #8 — Interactive Physics Simulator (Sprag-Slip / Dotted Line)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --fg: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 14px; background: var(--bg); color: var(--fg);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    }
+    .top-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    h1 { margin: 0; font-size: 17px; color: var(--primary); }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      border: 1px solid var(--border); background: #0f172a; color: var(--fg);
+      padding: 6px 10px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { border-color: var(--primary); }
+    button.active { background: #0c4a6e; border-color: var(--primary); color: #e0f2fe; }
+    .controls {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px;
+    }
+    .ctrl { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .ctrl-hdr { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .ctrl-hdr b { color: var(--fg); font-family: ui-monospace, monospace; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    .metrics {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;
+    }
+    .metric {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 18px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 2px; }
+    .grid2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; }
+    @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+    canvas { width: 100%; display: block; border-radius: 8px; background: #0b1120; border: 1px solid var(--border); }
+    .panel-title { font-size: 13px; font-weight: 700; color: var(--fg); margin: 0 0 8px 0; display: flex; justify-content: space-between; }
+    .panel-title span { font-size: 11px; font-weight: 400; color: var(--muted); }
+    .eq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+    .eq-box { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+    .eq-box b { color: var(--fg); }
+    code { color: #7dd3fc; font-family: ui-monospace, monospace; font-size: 11.5px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header & Presets -->
+    <div class="card top-bar">
+      <div>
+        <h1>IYPT 2027 #8 — 2-DOF Sprag-Slip / Bounce Physics Simulator</h1>
+        <div class="sub">จำลองสมการไดนามิกชอล์ก Robin Ø9 mm + คานไม้บรรทัดเหล็ก 30 cm ด้วย RK4 แบบเรียลไทม์ (ออฟไลน์ 100%)</div>
+      </div>
+      <div class="presets">
+        <button id="preDot" class="active">เส้นไข่ปลา (72° Leading)</button>
+        <button id="preSolid">เส้นทึบ (120° Trailing)</button>
+        <button id="preVert">ตั้งฉาก (90° Vertical)</button>
+        <button id="preStiff">ไม้บรรทัดแข็ง (Lr=10 cm)</button>
+      </div>
+    </div>
+
+    <!-- Sliders -->
+    <div class="card controls">
+      <div class="ctrl">
+        <div class="ctrl-hdr"><span>ความเร็วกระดาน v</span><b id="valV">15.0 cm/s</b></div>
+        <input id="slV" type="range" min="5" max="40" step="1" value="15" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-hdr"><span>มุมชอล์ก θ (จากกระดาน)</span><b id="valTh">72° (Leading)</b></div>
+        <input id="slTh" type="range" min="35" max="145" step="1" value="72" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-hdr"><span>แรงกดตั้งต้น F_N0</span><b id="valFN">1.5 N</b></div>
+        <input id="slFN" type="range" min="0.5" max="4.0" step="0.1" value="1.5" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-hdr"><span>ระยะยื่นไม้บรรทัด L_r</span><b id="valLr">20 cm</b></div>
+        <input id="slLr" type="range" min="8" max="24" step="1" value="20" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-hdr"><span>แรงเสียดทานจลน์ μ_k</span><b id="valMu">0.52</b></div>
+        <input id="slMu" type="range" min="0.30" max="0.75" step="0.02" value="0.52" />
+      </div>
+    </div>
+
+    <!-- Live Metrics -->
+    <div class="metrics">
+      <div class="metric"><div class="k">รูปแบบรอยชอล์ก (Pattern)</div><div id="mPat" class="v" style="color:var(--green)">Dotted (Hop)</div></div>
+      <div class="metric"><div class="k">ความถี่เคาะ f (Hz)</div><div id="mFreq" class="v">44.8 Hz</div></div>
+      <div class="metric"><div class="k">ระยะห่างจุด λ = v / f</div><div id="mLam" class="v">3.35 mm</div></div>
+      <div class="metric"><div class="k">สัดส่วนชอล์กแตะกระดาน</div><div id="mDuty" class="v">43.0%</div></div>
+      <div class="metric"><div class="k">มุมวิกฤต θ_c = arctan(1/μ_k)</div><div id="mThC" class="v">62.5°</div></div>
+      <div class="metric"><div class="k">ความแข็งไม้บรรทัด k_z</div><div id="mKz" class="v">175 N/m</div></div>
+    </div>
+
+    <!-- Row 1: Animated Chalk+Board + Oscilloscope -->
+    <div class="grid2">
+      <div class="card">
+        <div class="panel-title">1. แอนิเมชันชอล์กเคาะกระดานดำ & รอยเส้นไข่ปลาจริง <span>(คำนวณจาก RK4 ตรงๆ)</span></div>
+        <canvas id="cvAnim" width="640" height="270"></canvas>
+      </div>
+      <div class="card">
+        <div class="panel-title">2. กราฟแรงกดสัมผัส F_N(t) & ช่วงชอล์กลอย (F_N = 0) <span>(0.20 วินาทีท้าย)</span></div>
+        <canvas id="cvWave" width="540" height="270"></canvas>
+      </div>
+    </div>
+
+    <!-- Row 2: Lambda vs v + Phase Stability Map -->
+    <div class="grid2">
+      <div class="card">
+        <div class="panel-title">3. กราฟทำนาย λ (mm) เทียบความเร็ว v (5–35 cm/s) <span>(ความชัน = 1/f)</span></div>
+        <canvas id="cvSweep" width="640" height="250"></canvas>
+      </div>
+      <div class="card">
+        <div class="panel-title">4. แผนภาพเสถียรภาพ Sprag-Slip (มุม θ vs แรงเสียดทาน μ_k) <span>(จุดแดง = ค่าปัจจุบัน)</span></div>
+        <canvas id="cvPhase" width="540" height="250"></canvas>
+      </div>
+    </div>
+
+    <!-- Theory Card -->
+    <div class="card">
+      <div class="panel-title">สรุปสมการทฤษฎีสำหรับใช้ในสไลด์ IYPT / TYPT ข้อ 8</div>
+      <div class="eq-grid">
+        <div class="eq-box">
+          <b>1) กลไก Sprag-Slip (Mode-Coupling):</b><br/>
+          ให้ <code>φ = 90° − θ</code> (Leading: <code>φ &gt; 0</code>, Trailing: <code>φ &lt; 0</code>)<br/>
+          ระยะกดสัมผัส: <code>δ = −z + x·tan(φ)</code><br/>
+          แรงกดสัมผัสแบบไม่ดึงติด: <code>F_N = max(0, k_c·δ + c_c·δ̇)</code><br/>
+          เมื่อ <code>0 &lt; tan(φ) &lt; μ_k</code> (คือ <code>θ_c &lt; θ &lt; 90°</code>) เกิดความไม่เสถียรแบบ self-excited ทำให้ชอล์กงัดตัวและกระเด้งลอย (<code>F_N = 0</code>) เป็นจังหวะ
+        </div>
+        <div class="eq-box">
+          <b>2) สมการการเคลื่อนที่ 2-DOF:</b><br/>
+          แกนตั้ง (ไม้บรรทัด): <code>m_z·z̈ = −F_N0 − k_z·z − c_z·ż + F_N</code><br/>
+          แกนนอน (ดัดชอล์ก): <code>m_x·ẍ = −k_x·x − c_x·ẋ + F_f − F_N·tan(φ)</code><br/>
+          แรงเสียดทาน Stribeck: <code>F_f = μ(v−ẋ)·F_N·tanh((v−ẋ)/v_ε)</code><br/>
+          ฝั่ง Trailing (<code>θ &gt; 90°</code>): แรงเสียดทานดึงให้แรงกดลดลง → เสถียร 100% เกิดเส้นทึบ
+        </div>
+        <div class="eq-box">
+          <b>3) ความถี่เคาะ & กฎการสเกลระยะจุด:</b><br/>
+          ความแข็งคานไม้บรรทัด: <code>k_z = 3·E_s·I_s / L_r³</code> (ลด <code>L_r</code> ครึ่งหนึ่ง → แข็งขึ้น 8 เท่า)<br/>
+          ความถี่เคาะ <code>f</code> ขึ้นกับความแข็งระบบ <code>√(k/m)</code> แทบไม่ขึ้นกับ <code>v</code><br/>
+          ระยะห่างจุดไข่ปลา: <code>λ = v / f</code> (แปรผันตรงเชิงเส้นกับความเร็วกระดาน <code>v</code>!)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    function systemParams(rulerCm, chalkMm = 25.0) {
+      const E_steel = 200e9, b = 0.028, h = 0.001;
+      const I_s = b * h * h * h / 12.0;
+      const L_r = Math.max(0.06, rulerCm / 100.0);
+      const k_z = 3.0 * E_steel * I_s / (L_r * L_r * L_r);
+
+      const E_chalk = 2.5e9, d = 0.009;
+      const I_c = Math.PI * Math.pow(d, 4) / 64.0;
+      const L_c = Math.max(0.010, chalkMm / 1000.0);
+      const k_chalk = 3.0 * E_chalk * I_c / (L_c * L_c * L_c);
+      const k_holder_x = 1800.0 * (0.20 / L_r);
+      const k_x = 1.0 / (1.0 / k_chalk + 1.0 / k_holder_x);
+
+      const m_z = 0.048, m_x = 0.014, k_c = 6500.0;
+      return {
+        m_z, m_x, k_z, k_x, k_c,
+        c_z: 2 * 0.06 * Math.sqrt(k_z * m_z),
+        c_x: 2 * 0.05 * Math.sqrt(k_x * m_x),
+        c_c: 2 * 0.04 * Math.sqrt(k_c * m_x),
+      };
+    }
+
+    function runRK4(vCmS, thetaDeg, FN0, rulerCm, muK, tTotal = 0.55) {
+      const p = systemParams(rulerCm, 25.0);
+      const v = vCmS / 100.0;
+      const phi = (90.0 - thetaDeg) * Math.PI / 180.0;
+      const tphi = Math.tan(phi);
+      const muS = Math.min(0.95, muK + 0.18);
+      const v_s = 0.045, v_eps = 0.002;
+      const dt = 0.0002;
+      const n = Math.floor(tTotal / dt);
+
+      let z = -FN0 / p.k_c, vz = 0.0, x = 0.0, vx = 0.002;
+
+      function deriv(z0, vz0, x0, vx0) {
+        const delta = -z0 + x0 * tphi;
+        const ddelta = -vz0 + vx0 * tphi;
+        let FN = 0.0;
+        if (delta > 0) {
+          FN = p.k_c * delta + p.c_c * ddelta;
+          if (FN < 0) FN = 0;
+        }
+        const vrel = v - vx0;
+        const mu = muK + (muS - muK) * Math.exp(-Math.abs(vrel) / v_s);
+        const Ff = FN * mu * Math.tanh(vrel / v_eps);
+        const az = (-FN0 - p.k_z * z0 - p.c_z * vz0 + FN) / p.m_z;
+        const ax = (-p.k_x * x0 - p.c_x * vx0 + Ff - FN * tphi) / p.m_x;
+        return [vz0, az, vx0, ax, FN];
+      }
+
+      const ts = new Float32Array(n);
+      const fns = new Float32Array(n);
+      const zs = new Float32Array(n);
+      const xs = new Float32Array(n);
+
+      for (let i = 0; i < n; i++) {
+        ts[i] = i * dt;
+        const k1 = deriv(z, vz, x, vx);
+        fns[i] = k1[4]; zs[i] = z; xs[i] = x;
+        const k2 = deriv(z + 0.5*dt*k1[0], vz + 0.5*dt*k1[1], x + 0.5*dt*k1[2], vx + 0.5*dt*k1[3]);
+        const k3 = deriv(z + 0.5*dt*k2[0], vz + 0.5*dt*k2[1], x + 0.5*dt*k2[2], vx + 0.5*dt*k2[3]);
+        const k4 = deriv(z + dt*k3[0], vz + dt*k3[1], x + dt*k3[2], vx + dt*k3[3]);
+        z  += (dt/6) * (k1[0] + 2*k2[0] + 2*k3[0] + k4[0]);
+        vz += (dt/6) * (k1[1] + 2*k2[1] + 2*k3[1] + k4[1]);
+        x  += (dt/6) * (k1[2] + 2*k2[2] + 2*k3[2] + k4[2]);
+        vx += (dt/6) * (k1[3] + 2*k2[3] + 2*k3[3] + k4[3]);
+      }
+
+      // Analyze steady-state last 60%
+      const i0 = Math.floor(0.40 * n);
+      let contactCnt = 0, fnMin = 1e9, fnMax = 0;
+      const rises = [];
+      let prevC = fns[i0] > 0.05 * FN0;
+      for (let i = i0; i < n; i++) {
+        const fn = fns[i];
+        if (fn < fnMin) fnMin = fn;
+        if (fn > fnMax) fnMax = fn;
+        const c = fn > 0.05 * FN0;
+        if (c) contactCnt++;
+        if (c && !prevC) rises.push(ts[i]);
+        prevC = c;
+      }
+      const duty = contactCnt / (n - i0);
+      let fHz = 0, lamMm = 0, pattern = 'Solid (Stable)';
+      if (rises.length >= 3 && duty < 0.96) {
+        const span = rises[rises.length - 1] - rises[0];
+        fHz = (rises.length - 1) / span;
+        lamMm = (vCmS * 10.0) / fHz;
+        pattern = 'Dotted (Hop)';
+      } else if ((fnMax - fnMin) / Math.max(0.01, FN0) > 0.35) {
+        pattern = 'Chatter (Beaded)';
+      }
+
+      return { p, ts, fns, zs, xs, i0, dt, fHz, lamMm, duty, pattern, fnMax };
+    }
+
+    let state = { v: 15, th: 72, FN: 1.5, Lr: 20, mu: 0.52 };
+    let sim = null;
+    let sweepData = [];
+
+    function recalc() {
+      state.v  = +$('slV').value;
+      state.th = +$('slTh').value;
+      state.FN = +$('slFN').value;
+      state.Lr = +$('slLr').value;
+      state.mu = +$('slMu').value;
+
+      const side = state.th < 90 ? 'Leading' : (state.th === 90 ? 'Vertical' : 'Trailing');
+      $('valV').textContent  = state.v.toFixed(1) + ' cm/s';
+      $('valTh').textContent = `${state.th}° (${side})`;
+      $('valFN').textContent = state.FN.toFixed(1) + ' N';
+      $('valLr').textContent = state.Lr + ' cm';
+      $('valMu').textContent = state.mu.toFixed(2);
+
+      sim = runRK4(state.v, state.th, state.FN, state.Lr, state.mu, 0.55);
+
+      const thC = Math.atan(1.0 / state.mu) * 180.0 / Math.PI;
+      $('mPat').textContent = sim.pattern;
+      $('mPat').style.color = sim.pattern.startsWith('Dotted') ? '#10b981' : (sim.pattern.startsWith('Chatter') ? '#f59e0b' : '#94a3b8');
+      $('mFreq').textContent = sim.fHz > 0 ? sim.fHz.toFixed(1) + ' Hz' : '—';
+      $('mLam').textContent  = sim.lamMm > 0 ? sim.lamMm.toFixed(2) + ' mm' : 'เส้นทึบ';
+      $('mDuty').textContent = (sim.duty * 100).toFixed(1) + '%';
+      $('mThC').textContent  = thC.toFixed(1) + '°';
+      $('mKz').textContent   = Math.round(sim.p.k_z) + ' N/m';
+
+      // Sweep v = 5, 10, 15, 20, 25, 35 cm/s at current theta, FN, Lr, mu
+      sweepData = [5, 10, 15, 20, 25, 35].map(vv => {
+        const r = runRK4(vv, state.th, state.FN, state.Lr, state.mu, 0.42);
+        return { v: vv, lam: r.lamMm, f: r.fHz, pat: r.pattern };
+      });
+
+      drawWave();
+      drawSweep();
+      drawPhase();
+    }
+
+    function drawWave() {
+      const cv = $('cvWave'), ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.fillStyle = '#0b1120'; ctx.fillRect(0, 0, W, H);
+
+      const padL = 48, padR = 16, padT = 18, padB = 30;
+      const pw = W - padL - padR, ph = H - padT - padB;
+      const nShow = Math.min(sim.ts.length - sim.i0, Math.floor(0.20 / sim.dt));
+      const iStart = sim.ts.length - nShow;
+      const maxFN = Math.max(state.FN * 2.6, sim.fnMax * 1.12, 2.0);
+
+      // Grid
+      ctx.strokeStyle = 'rgba(148,163,184,0.16)'; ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const y = padT + ph * g / 4;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.font = '11px ui-monospace, monospace';
+        ctx.fillText((maxFN * (1 - g/4)).toFixed(1) + 'N', 4, y + 4);
+      }
+
+      // Highlight airborne zero-contact gaps (FN == 0 -> blank gap between dots!)
+      ctx.fillStyle = 'rgba(244,63,94,0.16)';
+      for (let k = 0; k < nShow; k++) {
+        if (sim.fns[iStart + k] <= 0.05 * state.FN) {
+          const x = padL + (k / nShow) * pw;
+          ctx.fillRect(x, padT, Math.max(1, pw / nShow + 0.5), ph);
+        }
+      }
+
+      // Preload dashed line F_N0
+      const y0 = padT + ph * (1 - state.FN / maxFN);
+      ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // F_N(t) curve
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let k = 0; k < nShow; k++) {
+        const x = padL + (k / nShow) * pw;
+        const y = padT + ph * (1 - sim.fns[iStart + k] / maxFN);
+        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8'; ctx.font = '11px system-ui';
+      ctx.fillText('เวลา t (0 → 200 ms) · แถบแดง = ชอล์กลอยพ้นกระดาน (F_N = 0)', padL, H - 8);
+    }
+
+    function drawSweep() {
+      const cv = $('cvSweep'), ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.fillStyle = '#0b1120'; ctx.fillRect(0, 0, W, H);
+      const padL = 50, padR = 20, padT = 20, padB = 34;
+      const pw = W - padL - padR, ph = H - padT - padB;
+
+      const maxLam = Math.max(8, ...sweepData.map(d => d.lam * 1.2));
+      ctx.strokeStyle = 'rgba(148,163,184,0.16)'; ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const y = padT + ph * g / 4;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.font = '11px ui-monospace, monospace';
+        ctx.fillText((maxLam * (1 - g/4)).toFixed(1), 8, y + 4);
+      }
+      for (const vv of [5, 10, 15, 20, 25, 35]) {
+        const x = padL + ((vv - 0) / 40) * pw;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.fillText(vv + '', x - 7, H - 16);
+      }
+
+      // Linear reference line lambda = v / f_curr
+      if (sim.fHz > 0) {
+        ctx.strokeStyle = 'rgba(16,185,129,0.45)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT + ph);
+        const lam40 = (40 * 10) / sim.fHz;
+        ctx.lineTo(padL + pw, padT + ph * (1 - lam40 / maxLam));
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      // Simulated points
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      let started = false;
+      for (const d of sweepData) {
+        const x = padL + (d.v / 40) * pw;
+        const y = padT + ph * (1 - d.lam / maxLam);
+        if (d.lam > 0) {
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+
+      for (const d of sweepData) {
+        const x = padL + (d.v / 40) * pw;
+        const y = padT + ph * (1 - d.lam / maxLam);
+        ctx.fillStyle = d.lam > 0 ? '#10b981' : '#64748b';
+        ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+        if (d.lam > 0) {
+          ctx.fillStyle = '#e2e8f0'; ctx.font = '10px ui-monospace, monospace';
+          ctx.fillText(d.lam.toFixed(1) + 'mm', x - 14, y - 9);
+        }
+      }
+
+      // Highlight current v
+      const xc = padL + (state.v / 40) * pw;
+      const yc = padT + ph * (1 - sim.lamMm / maxLam);
+      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(xc, yc, 8, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8'; ctx.font = '11px system-ui';
+      ctx.fillText('ความเร็วกระดาน v (cm/s) · แกนตั้ง = λ (mm)', padL, H - 3);
+    }
+
+    function drawPhase() {
+      const cv = $('cvPhase'), ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.fillStyle = '#0b1120'; ctx.fillRect(0, 0, W, H);
+      const padL = 48, padR = 16, padT = 18, padB = 34;
+      const pw = W - padL - padR, ph = H - padT - padB;
+
+      // X axis: theta = 35..145 deg, Y axis: mu_k = 0.25..0.80
+      const xOf = th => padL + ((th - 35) / 110) * pw;
+      const yOf = mu => padT + ph * (1 - (mu - 0.25) / 0.55);
+
+      // Shade active Sprag-Slip Dotted Zone: theta_c(mu) < theta < 90 deg
+      ctx.fillStyle = 'rgba(16,185,129,0.22)';
+      ctx.beginPath();
+      ctx.moveTo(xOf(90), yOf(0.80));
+      for (let mu = 0.80; mu >= 0.25; mu -= 0.01) {
+        const thC = Math.atan(1.0 / mu) * 180 / Math.PI;
+        ctx.lineTo(xOf(Math.max(35, thC)), yOf(mu));
+      }
+      ctx.lineTo(xOf(90), yOf(0.25));
+      ctx.closePath();
+      ctx.fill();
+
+      // Critical curve theta_c = arctan(1/mu)
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      let first = true;
+      for (let mu = 0.25; mu <= 0.80; mu += 0.01) {
+        const thC = Math.atan(1.0 / mu) * 180 / Math.PI;
+        if (thC >= 35 && thC <= 90) {
+          const x = xOf(thC), y = yOf(mu);
+          if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+
+      // Vertical boundary theta = 90 deg
+      ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(xOf(90), padT); ctx.lineTo(xOf(90), H - padB); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Axes & ticks
+      ctx.strokeStyle = 'rgba(148,163,184,0.25)'; ctx.lineWidth = 1;
+      for (const th of [45, 60, 75, 90, 105, 120, 135]) {
+        const x = xOf(th);
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.font = '10px ui-monospace, monospace';
+        ctx.fillText(th + '°', x - 10, H - 18);
+      }
+      for (const mu of [0.3, 0.45, 0.6, 0.75]) {
+        const y = yOf(mu);
+        ctx.fillStyle = '#94a3b8'; ctx.fillText(mu.toFixed(2), 6, y + 4);
+      }
+
+      // Labels
+      ctx.fillStyle = '#34d399'; ctx.font = 'bold 12px system-ui';
+      ctx.fillText('DOTTED ZONE', xOf(65), yOf(0.68));
+      ctx.fillStyle = '#94a3b8'; ctx.font = '11px system-ui';
+      ctx.fillText('TRAILING (เส้นทึบ)', xOf(97), yOf(0.54));
+      ctx.fillText('มุมตื้นไป (Solid)', xOf(37), yOf(0.36));
+
+      // Live current point crosshair
+      const px = xOf(state.th), py = yOf(state.mu);
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8'; ctx.font = '11px system-ui';
+      ctx.fillText('มุมชอล์ก θ (ซ้าย = Leading, ขวา = Trailing) · แกนตั้ง = μ_k', padL, H - 3);
+    }
+
+    // Real-time blackboard + hopping chalk animation driven directly by RK4 solution!
+    let animPhase = 0;
+    function drawAnim() {
+      const cv = $('cvAnim'), ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.fillStyle = '#0b1120'; ctx.fillRect(0, 0, W, H);
+
+      const boardY = 195;
+      // Draw slate blackboard moving RIGHT (+X)
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(20, boardY, W - 40, 46);
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 4;
+      ctx.strokeRect(20, boardY, W - 40, 46);
+
+      // cm ruler markings along blackboard bottom
+      const pxPerCm = 46; // 1 cm = 46 px -> ~13 cm visible
+      animPhase = (animPhase + 0.0045) % 0.30;
+      const nStead = sim.ts.length - sim.i0;
+      const idxNow = sim.i0 + Math.floor((animPhase / 0.30) * (nStead - 1));
+      const fnNow = sim.fns[idxNow];
+      const zNow = sim.zs[idxNow];
+      const xNow = sim.xs[idxNow];
+
+      const tipX = 220;
+      // Draw real RK4-simulated chalk trace trailing to the RIGHT of tipX!
+      const pxPerMm = pxPerCm / 10.0;
+      for (let px = 0; px < W - 40 - tipX; px += 1.5) {
+        const dtBack = (px / pxPerMm) / (state.v * 10.0); // seconds ago
+        let idx = idxNow - Math.round(dtBack / sim.dt);
+        while (idx < sim.i0) idx += nStead;
+        const fn = sim.fns[idx % sim.ts.length];
+        if (fn > 0.05 * state.FN) {
+          const alpha = Math.min(1, fn / (state.FN * 1.3));
+          const thick = Math.min(5.5, 2.2 + (fn / state.FN) * 1.6);
+          ctx.fillStyle = `rgba(248,250,252,${alpha.toFixed(2)})`;
+          ctx.fillRect(tipX + px, boardY + 12 - thick / 2, 2.0, thick);
+        }
+      }
+
+      // Scrolling cm tick marks on blackboard
+      const shiftPx = (animPhase * state.v * pxPerCm) % pxPerCm;
+      ctx.strokeStyle = 'rgba(148,163,184,0.35)'; ctx.lineWidth = 1;
+      ctx.fillStyle = '#94a3b8'; ctx.font = '10px ui-monospace, monospace';
+      for (let x = 26 + shiftPx; x < W - 26; x += pxPerCm) {
+        ctx.beginPath(); ctx.moveTo(x, boardY + 34); ctx.lineTo(x, boardY + 44); ctx.stroke();
+      }
+      ctx.fillText('1 cm/ช่อง  →  กระดานเลื่อนไปทางขวา v = ' + state.v + ' cm/s', 28, H - 10);
+
+      // Draw Steel Ruler + Protractor + Hopping Chalk (exaggerated visual lift for clarity)
+      const hopPx = Math.max(0, zNow * 14000); // visual lift when airborne
+      const bendPx = Math.max(-14, Math.min(14, xNow * 4500));
+      const thRad = state.th * Math.PI / 180.0;
+      const chalkLenPx = 92;
+      const cxTip = tipX + bendPx;
+      const cyTip = boardY + 11 - hopPx;
+      const cxTop = cxTip - chalkLenPx * Math.cos(thRad);
+      const cyTop = cyTip - chalkLenPx * Math.sin(thRad);
+
+      // Horizontal steel ruler bar above head
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(cxTop - 16, cyTop - 30, 260, 7);
+      // Orange protractor semicircle
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath(); ctx.arc(cxTop, cyTop, 24, Math.PI, 0); ctx.fill();
+      // White Robin chalk stick (protruding bottom end only!)
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 9; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(cxTop, cyTop); ctx.lineTo(cxTip, cyTip); ctx.stroke();
+      // Green blind-end chalk sleeve wrapping upper 60%
+      const mx = cxTop + 0.58 * (cxTip - cxTop), my = cyTop + 0.58 * (cyTip - cyTop);
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 16;
+      ctx.beginPath(); ctx.moveTo(cxTop, cyTop); ctx.lineTo(mx, my); ctx.stroke();
+
+      // Contact flash glow when hitting board
+      if (fnNow > 0.05 * state.FN) {
+        ctx.fillStyle = 'rgba(56,189,248,0.55)';
+        ctx.beginPath(); ctx.arc(cxTip, cyTip, 6, 0, Math.PI * 2); ctx.fill();
+      }
+
+      requestAnimationFrame(drawAnim);
+    }
+
+    function applyPreset(v, th, FN, Lr, mu, btnId) {
+      $('slV').value = v; $('slTh').value = th; $('slFN').value = FN; $('slLr').value = Lr; $('slMu').value = mu;
+      document.querySelectorAll('.presets button').forEach(b => b.classList.remove('active'));
+      $(btnId).classList.add('active');
+      recalc();
+    }
+
+    $('preDot').onclick   = () => applyPreset(15, 72, 1.5, 20, 0.52, 'preDot');
+    $('preSolid').onclick = () => applyPreset(15, 120, 1.5, 20, 0.52, 'preSolid');
+    $('preVert').onclick  = () => applyPreset(15, 90, 1.5, 20, 0.52, 'preVert');
+    $('preStiff').onclick = () => applyPreset(15, 72, 1.5, 10, 0.52, 'preStiff');
+
+    ['slV','slTh','slFN','slLr','slMu'].forEach(id => $(id).oninput = recalc);
+
+    recalc();
+    requestAnimationFrame(drawAnim);
+  </script>
+</body>
+</html>
