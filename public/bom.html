@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>รายการอุปกรณ์ (BOM) — IYPT 2027 #8</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #111827;
+    --muted: #4b5563;
+    --border: #e5e7eb;
+    --accent: #0284c7;
+    --accent-soft: #e0f2fe;
+    --green: #16a34a;
+    --green-soft: #dcfce7;
+    --amber: #b45309;
+    --amber-soft: #fef3c7;
+    --danger: #dc2626;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --card: #111827;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --border: #1f2937;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56,189,248,0.14);
+    --green: #4ade80;
+    --green-soft: rgba(74,222,128,0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251,191,36,0.14);
+    --danger: #f87171;
+    --shadow: 0 1px 3px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", "Sarabun", Tahoma, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px 10px;
+    box-shadow: var(--shadow);
+  }
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+  }
+  .sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .theme-btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .stats-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .progress-wrap {
+    height: 7px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+    transition: width 0.2s ease;
+  }
+  .search-box {
+    margin-top: 10px;
+    position: relative;
+  }
+  .search-box input {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+  }
+  .search-box input:focus {
+    border-color: var(--accent);
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 0 2px;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tab.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .container {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 12px 12px 24px;
+  }
+  .section-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 18px 2px 8px;
+  }
+  .section-title h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .section-title span {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 9px;
+    box-shadow: var(--shadow);
+    display: flex;
+    gap: 11px;
+    align-items: flex-start;
+    transition: opacity 0.15s ease, border-color 0.15s ease;
+  }
+  .card.checked {
+    opacity: 0.62;
+    border-color: var(--green);
+  }
+  .card.checked .item-name {
+    text-decoration: line-through;
+  }
+  .chk-wrap {
+    padding-top: 2px;
+    flex-shrink: 0;
+  }
+  .chk {
+    width: 24px;
+    height: 24px;
+    accent-color: var(--green);
+    cursor: pointer;
+    margin: 0;
+  }
+  .card-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .item-name {
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .badge-qty {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .badge-price {
+    background: var(--green-soft);
+    color: var(--green);
+  }
+  .badge-warn {
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+  .item-spec {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .mini-btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mini-btn.shop {
+    border-color: #ee4d2d;
+    color: #ee4d2d;
+  }
+  .summary-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px;
+    margin-top: 16px;
+    font-size: 13px;
+  }
+  .summary-box h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+  }
+  .summary-box ul {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--muted);
+  }
+  .summary-box li { margin-bottom: 4px; }
+  .bottom-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    z-index: 25;
+  }
+  .bottom-bar .inner {
+    width: 100%;
+    max-width: 680px;
+    display: flex;
+    gap: 8px;
+  }
+  .action-btn {
+    flex: 1;
+    border: none;
+    border-radius: 11px;
+    padding: 11px 12px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-secondary {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    flex: 0 0 auto;
+    padding: 11px 14px;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 80px;
+    transform: translateX(-50%) translateY(20px);
+    background: #111827;
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 50;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .empty {
+    text-align: center;
+    padding: 36px 16px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  @media print {
+    body { background: #fff; color: #000; padding-bottom: 0; font-size: 12px; }
+    .header { position: static; box-shadow: none; padding: 6px 0 8px; }
+    .theme-btn, .search-box, .tabs, .card-actions, .bottom-bar, .toast { display: none !important; }
+    .container { max-width: 100%; padding: 4px 0; }
+    .card { break-inside: avoid; box-shadow: none; padding: 8px 10px; margin-bottom: 6px; border: 1px solid #cbd5e1; }
+    .section-title { break-after: avoid; margin-top: 12px; }
+    .chk { width: 16px; height: 16px; }
+    .summary-box { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="top-row">
+    <div>
+      <h1>รายการอุปกรณ์ IYPT 2027 #8</h1>
+      <div class="sub">รางเลื่อนกระดานดำมอเตอร์ + ชุดจับชอล์กไม้บรรทัดเหล็ก</div>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">โหมดมืด</button>
+  </div>
+
+  <div class="stats-row">
+    <span id="countText">เตรียมแล้ว 0 / 33 รายการ</span>
+    <span style="color:var(--green)">งบรวม ~1,150–2,400 บ.</span>
+  </div>
+  <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+
+  <div class="search-box">
+    <input type="search" id="searchInput" placeholder="ค้นหาอุปกรณ์ เช่น M4, 608ZZ, NEMA 17, ชอล์ก...">
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-cat="all" type="button">ทั้งหมด (33)</button>
+    <button class="tab" data-cat="elec" type="button">ไฟฟ้า (7)</button>
+    <button class="tab" data-cat="mech" type="button">กลไก &amp; กระดาน (8)</button>
+    <button class="tab" data-cat="bolt" type="button">น็อต &amp; เส้น 3D (9)</button>
+    <button class="tab" data-cat="tool" type="button">เครื่องมือ (9)</button>
+    <button class="tab" data-cat="todo" type="button">ยังไม่ซื้อ</button>
+  </div>
+</div>
+
+<div class="container" id="listRoot"></div>
+
+<div class="container" style="padding-top:0">
+  <div class="summary-box">
+    <h3>เช็กลิสต์ก่อนกดจ่ายเงิน (กันซื้อผิดสเปก)</h3>
+    <ul>
+      <li><b>มอเตอร์ NEMA 17:</b> ต้องเป็นแบบ <b>4 สาย (Bipolar) แกน Ø5 mm</b> + สาย 4-pin</li>
+      <li><b>พูลเลย์ GT2 20T:</b> ต้องเป็น <b>รูแกน 5 mm</b> สำหรับสายพานหน้ากว้าง <b>6 mm</b></li>
+      <li><b>สาย USB ESP32:</b> ต้องเป็น <b>สาย Data</b> (สายชาร์จอย่างเดียวอัปโหลดโค้ดไม่ได้)</li>
+      <li><b>ชอล์ก Robin No.888:</b> แท่งกลมไร้ฝุ่น <b>Ø9.0 mm × ~76 mm</b> (ตัวสีขาว)</li>
+      <li><b>ไม้บรรทัดเหล็ก 30 cm:</b> หน้ากว้างไม่เกิน <b>31 mm</b> (รุ่นปกติ 25–30 mm ใช้ได้)</li>
+      <li><b>เส้นพลาสติก 3D:</b> PLA/PETG <b>1 ม้วน (1 kg)</b> พิมพ์ครบ 13 ชิ้น (~500–650 g)</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="inner">
+    <button class="action-btn btn-primary" id="copyTodoBtn" type="button">คัดลอกรายการที่ยังไม่ซื้อ (ส่ง LINE)</button>
+    <button class="action-btn btn-secondary" id="resetBtn" type="button">ล้างติ๊ก</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SECTIONS = [
+  {
+    id: 'elec',
+    title: '1. อุปกรณ์ไฟฟ้า & มอเตอร์',
+    sub: '7 รายการ · ~320–845 บ.',
+    items: [
+      {
+        id: 'e1', name: 'ESP32-WROOM-32 DevKit + สาย USB Data',
+        qty: '1 ชุด', price: '50–190 บ.',
+        spec: 'รุ่น 30 หรือ 38 pin (ชิป CP2102 หรือ CH340) · ห้ามใช้สายชาร์จอย่างเดียว',
+        warn: 'เช็กสาย USB Data',
+        query: 'ESP32 WROOM 32 DevKit CP2102'
+      },
+      {
+        id: 'e2', name: 'ไดรเวอร์มอเตอร์ TMC2209 (หรือ A4988)',
+        qty: '1 ตัว', price: '70–180 บ.',
+        spec: 'แนะนำ TMC2209 เงียบและลดแรงสั่นกวน · ต้องมีซิงค์ระบายความร้อน (A4988: 25–60 บ.)',
+        warn: 'ต้องมีฮีทซิงค์',
+        query: 'TMC2209 stepper driver heatsink'
+      },
+      {
+        id: 'e3', name: 'มอเตอร์ NEMA 17 (17HS4401 หรือ 17HS4023)',
+        qty: '1 ตัว', price: '100–250 บ.',
+        spec: '4 สาย (Bipolar), แกน Ø5 mm, 1.8°/step พร้อมสายมอเตอร์ 4-pin (17HS4401 แรงบิดดีสุด)',
+        warn: '4 สาย แกน Ø5 mm',
+        query: 'NEMA 17 17HS4401 4 wire'
+      },
+      {
+        id: 'e4', name: 'Adapter 12V 2A (หัวแจ็ก DC 5.5×2.1 mm)',
+        qty: '1 ตัว', price: '60–120 บ.',
+        spec: 'วิ่งลื่น 1–30 cm/s (ถ้าอยากวิ่งเร็ว >50 cm/s เปลี่ยนเป็น 24V 2A)',
+        query: 'Adapter 12V 2A 5.5x2.1'
+      },
+      {
+        id: 'e5', name: 'หัวแปลง DC Female Terminal แบบขันน็อต +/-',
+        qty: '1 ตัว', price: '10–20 บ.',
+        spec: 'เสียบหัว Adapter 12V แล้วต่อสายไฟได้เลย ไม่ต้องตัดสาย',
+        query: 'DC female terminal block 5.5x2.1'
+      },
+      {
+        id: 'e6', name: 'Breadboard 400/830 รู + สายจัมเปอร์',
+        qty: '1 ชุด', price: '25–70 บ.',
+        spec: 'สายจัมเปอร์ ผู้-ผู้ (M-M) และ ผู้-เมีย (M-F)',
+        query: 'Breadboard 830 jumper wire'
+      },
+      {
+        id: 'e7', name: 'Capacitor Electrolytic 100µF 25V',
+        qty: '2 ตัว (เผื่อ 1)', price: '5–15 บ.',
+        spec: 'ต่อคร่อม VMOT/GND กันไฟกระชาก (ถ้าใช้ Adapter 24V ให้ซื้อ 100µF 35V หรือ 50V)',
+        warn: 'กันไดรเวอร์ไหม้',
+        query: 'Capacitor 100uF 35V electrolytic'
+      }
+    ]
+  },
+  {
+    id: 'mech',
+    title: '2. อุปกรณ์กลไก กระดานดำ & ชอล์ก',
+    sub: '8 รายการ · ~515–1,170 บ.',
+    items: [
+      {
+        id: 'm1', name: 'ลูกปืน 608ZZ (8×22×7 mm)',
+        qty: '1 แพ็ก (20 ตัว)', price: '160–400 บ.',
+        spec: 'ใช้จริง 17 ตัว (สไลเดอร์ 4 มุม×4 = 16 + พูลเลย์ท้ายราง 1) คัดตัวหมุนลื่นสุด',
+        query: 'ลูกปืน 608ZZ 20 ชิ้น'
+      },
+      {
+        id: 'm2', name: 'สายพาน GT2 หน้ากว้าง 6 mm (ปลายเปิด)',
+        qty: '2 เมตร', price: '40–100 บ.',
+        spec: 'แบบ Open-ended ยาว 2 เมตร (เผื่อปรับระยะหรือขยายรางเป็น 4 ท่อนได้)',
+        warn: 'กว้าง 6 mm ปลายเปิด',
+        query: 'สายพาน GT2 6mm 2 เมตร'
+      },
+      {
+        id: 'm3', name: 'พูลเลย์ GT2 20T รูแกน 5 mm',
+        qty: '1 ตัว', price: '20–50 บ.',
+        spec: '20 ฟัน, รูแกน 5 mm, สำหรับสายพานกว้าง 6 mm (มาพร้อมสกรูหนอน 2 ตัว)',
+        warn: 'รู 5 mm / 20T / 6 mm',
+        query: 'GT2 pulley 20T 5mm 6mm'
+      },
+      {
+        id: 'm4', name: 'กระดานดำกรอบไม้ 60 × 40 cm',
+        qty: '1 แผ่น', price: '100–130 บ.',
+        spec: 'ขนาด 60 × 40 cm (ตามสเปกโมเดลรางเลื่อน)',
+        query: 'กระดานดำกรอบไม้ 60x40'
+      },
+      {
+        id: 'm5', name: 'ไม้บรรทัดเหล็ก 30 cm (12 นิ้ว)',
+        qty: '1 อัน', price: '20–45 บ.',
+        spec: 'หน้ากว้างไม่เกิน 31 mm (รุ่นมาตรฐาน 25–30 mm), หนา ~0.8–1.2 mm',
+        warn: 'กว้าง ≤ 31 mm',
+        query: 'ไม้บรรทัดเหล็ก 30 ซม'
+      },
+      {
+        id: 'm6', name: 'ชอล์กขาวไร้ฝุ่น Robin No.888',
+        qty: '1 กล่อง (60 แท่ง)', price: '24–35 บ.',
+        spec: 'แท่งกลม Ø9.0 mm × ~76 mm สีขาว (ตรงกับรูปลอกชอล์ก Ø9.6 mm)',
+        query: 'ชอล์ก Robin No.888 สีขาว',
+        link: 'https://shopee.co.th/product/428430194/19877984245'
+      },
+      {
+        id: 'm7', name: 'C-Clamp ตัวเล็ก (2–3 นิ้ว)',
+        qty: '1–2 ตัว', price: '30–60 บ.',
+        spec: 'ใช้หนีบฐานเสาไม้บรรทัดกับขอบโต๊ะหรือแผ่นฐาน (ไม่ต้องเจาะโต๊ะ)',
+        query: 'C-Clamp 2 นิ้ว ปากกาจับชิ้นงาน'
+      },
+      {
+        id: 'm8', name: 'แผ่นไม้อัดฐาน ~95 × 55 cm หนา 12–15 mm',
+        qty: '1 แผ่น', price: '120–250 บ.',
+        spec: 'แนะนำมาก! ยึดรางคู่ + เสาไม้บรรทัดลงแผ่นเดียว ยกย้ายไปห้องสอบ/ห้องแล็บได้ไม่เบี้ยว',
+        query: 'ไม้อัด 12mm ตัดขนาด'
+      }
+    ]
+  },
+  {
+    id: 'bolt',
+    title: '3. น็อต สกรู & เส้นพลาสติกพิมพ์ 3D',
+    sub: '9 รายการ · ~330–560 บ.',
+    items: [
+      {
+        id: 'b1', name: 'น็อต M3 × 14 mm หรือ 16 mm',
+        qty: 'ซื้อ 10 (ใช้ 4)', price: '10–20 บ.',
+        spec: 'ยึดมอเตอร์ NEMA 17 เข้าแท่น motor_mount_nema17',
+        query: 'น็อต M3x16'
+      },
+      {
+        id: 'b2', name: 'น็อต M4 × 16 mm',
+        qty: 'ซื้อ 6 (ใช้ 2)', price: '10–20 บ.',
+        spec: 'จุดหมุน + ล็อกมุมสเกล ไขจากหลังสเกลเข้าตัวเมียฝังในปลอกชอล์ก',
+        query: 'น็อต M4x16'
+      },
+      {
+        id: 'b3', name: 'น็อต M4 × 20 mm',
+        qty: 'ซื้อ 20 (ใช้ 10)', price: '15–30 บ.',
+        spec: 'ประกับไม้บรรทัดหัว-ท้าย (8) + บีบปลอกผ่าชอล์ก (1) + บีบสายพาน (1)',
+        query: 'น็อต M4x20'
+      },
+      {
+        id: 'b4', name: 'น็อต M4 × 40 mm หรือ 45 mm',
+        qty: 'ซื้อ 4 (ใช้ 2)', price: '10–20 บ.',
+        spec: 'สกรูตั้งตึงสายพานท้ายราง (1) + ล็อกแคร่ปรับความสูงแกน Z บนเสา (1)',
+        query: 'น็อต M4x40'
+      },
+      {
+        id: 'b5', name: 'ตัวเมีย M4 ปกติ (Hex Nut)',
+        qty: 'ซื้อ 20 (ใช้ 12)', price: '10–20 บ.',
+        spec: 'ประกับไม้บรรทัด (8) + ช่อง Captive Nut ปลอกชอล์ก (2) + ตัวตั้งตึง (1) + หนีบสายพาน (1)',
+        query: 'น็อตตัวเมีย M4'
+      },
+      {
+        id: 'b6', name: 'น็อตหางปลา M4 (Wing Nut)',
+        qty: 'ซื้อ 4 (ใช้ 2)', price: '10–25 บ.',
+        spec: 'ขันมือเปล่าไม่ต้องใช้ประแจ: บีบเปลี่ยนชอล์ก (1) + ล็อกความสูงแกน Z (1)',
+        query: 'น็อตหางปลา M4 wing nut'
+      },
+      {
+        id: 'b7', name: 'แหวนรอง M4 (Flat Washer)',
+        qty: 'ซื้อ 20 (ใช้ 15)', price: '10–20 บ.',
+        spec: 'รองหัวน็อตจุดหมุน, จุดล็อกมุม, สกรูตั้งตึง และประกับไม้บรรทัดกันกัดพลาสติก',
+        query: 'แหวนอีแปะ M4'
+      },
+      {
+        id: 'b8', name: 'สกรูเกลียวปล่อย #6 หรือ #8 ยาว 16 mm',
+        qty: '1 กล่อง (50 ตัว)', price: '25–45 บ.',
+        spec: 'ใช้ ~35 ตัว: ยึด Slider 4 มุม (16) + Belt Clamp (2) ใต้กระดาน + ยึดราง/แท่นลงไม้อัด',
+        query: 'สกรูเกลียวปล่อย #6 16mm'
+      },
+      {
+        id: 'b9', name: 'เส้นพลาสติกพิมพ์ 3D PLA หรือ PETG (1 kg)',
+        qty: '1 ม้วน', price: '230–380 บ.',
+        spec: 'พิมพ์ครบ 13 แบบใช้จริง ~500–650 g (PLA แข็ง นิ่ง พิมพ์ง่ายสุด; 1 ม้วนเหลือเฟือ)',
+        query: 'PLA filament 1.75mm 1kg'
+      }
+    ]
+  },
+  {
+    id: 'tool',
+    title: '4. เครื่องมือช่าง & เครื่องมือวัดทดลอง',
+    sub: '9 รายการ · มักลืมเตรียม',
+    items: [
+      {
+        id: 't1', name: 'ประแจหกเหลี่ยม (Allen Key) 1.5 / 2.0 / 2.5 / 3.0 mm',
+        qty: '1 ชุด', price: 'มีอยู่แล้ว/35 บ.',
+        spec: '1.5–2.0 mm ขันสกรูหนอนพูลเลย์ GT2, 2.5 mm ขัน M3, 3.0 mm ขัน M4 (หรือไขควงแฉกตามหัวน็อต)',
+        query: 'ชุดประแจหกเหลี่ยม 1.5 2 2.5 3'
+      },
+      {
+        id: 't2', name: 'ประแจปากตายเบอร์ 7 หรือคีมปากจิ้งจก',
+        qty: '1 อัน', price: 'มีอยู่แล้ว',
+        spec: 'จับตัวเมีย M4 และช่วยดันตัวเมียเข้าช่อง Captive Nut ในปลอกชอล์ก',
+        query: 'ประแจปากตายเบอร์ 7'
+      },
+      {
+        id: 't3', name: 'มัลติมิเตอร์ (จำเป็นมาก!)',
+        qty: '1 เครื่อง', price: 'มีอยู่แล้ว/120 บ.',
+        spec: 'ใช้ไล่คู่สายมอเตอร์ NEMA 17 และวัดตั้งไฟ Vref (0.75–0.95 V) บน TMC2209',
+        warn: 'จำเป็นตอนตั้ง Vref',
+        query: 'ดิจิตอลมัลติมิเตอร์'
+      },
+      {
+        id: 't4', name: 'คัตเตอร์ + กระดาษทรายเบอร์ 180–240 + ตะไบหางหนู',
+        qty: '1 ชุด', price: 'มีอยู่แล้ว/30 บ.',
+        spec: 'แกะ Brim และปาดขอบนูนชั้นแรก (Elephant\'s Foot) ตรงหางเหยี่ยวให้สวมลื่น',
+        query: 'กระดาษทราย 240 ตะไบหางหนู'
+      },
+      {
+        id: 't5', name: 'ดอกสว่าน 4.5 mm (และ 8.0 mm ถ้ามี)',
+        qty: '1 ดอก', price: '15–30 บ.',
+        spec: 'ใช้มือเปล่าหมุนคว้านเสี้ยนในรู M4 และรูแกนลูกปืน (ไม่ต้องใส่สว่านไฟฟ้า)',
+        query: 'ดอกสว่าน 4.5 mm'
+      },
+      {
+        id: 't6', name: 'ไม้ฉากช่าง + ตลับเมตร',
+        qty: '1 ชุด', price: 'มีอยู่แล้ว',
+        spec: 'วัดเส้นทแยงมุมตั้งรางคู่ให้ขนานเป๊ะ (±1 mm) และตั้งไม้บรรทัดขนานพื้น',
+        query: 'ไม้ฉากช่าง ตลับเมตร'
+      },
+      {
+        id: 't7', name: 'ปากกาเมจิกดำ/ขาว หรือสีอะคริลิกหัวตัด',
+        qty: '1 ด้าม', price: '20–40 บ.',
+        spec: 'ปาดสันตัวเลของศานูน (15–90–15) บนสเกลให้อ่านชัดจากระยะไกล',
+        query: 'ปากกาอะคริลิกสีขาว หัวตัด'
+      },
+      {
+        id: 't8', name: 'ตาชั่งดิจิทัลทศนิยม 0.01–0.1 g',
+        qty: '1 เครื่อง', price: '80–150 บ.',
+        spec: 'วางบนกระดานใต้ปลายชอล์กเพื่อคาลิเบรตแรงกดชอล์ก F_N เป็นนิวตัน (N)',
+        warn: 'วัดแรงกด F_N',
+        query: 'ตาชั่งดิจิตอล 0.01g'
+      },
+      {
+        id: 't9', name: 'เหรียญ/ตุ้มน้ำหนัก + เทปกาวสองหน้า',
+        qty: '1 ชุด', price: 'มีอยู่แล้ว',
+        spec: 'ถ่วงปลายไม้บรรทัดเพิ่มแรงกด F_N และยึดตำแหน่งชั่วคราวก่อนเจาะสกรู',
+        query: 'เทปกาวสองหน้า'
+      }
+    ]
+  }
+];
+
+const STORAGE_KEY = 'iypt8_bom_checked_v1';
+const THEME_KEY = 'iypt8_bom_theme_v1';
+
+let checked = {};
+try { checked = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (e) {}
+
+let activeCat = 'all';
+let searchTerm = '';
+
+const allItems = SECTIONS.flatMap(s => s.items);
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(checked)); } catch (e) {}
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function copyText(text, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+  } else {
+    fallbackCopy(text, label);
+  }
+}
+
+function fallbackCopy(text, label) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); showToast(label); } catch (e) { showToast('คัดลอกไม่สำเร็จ'); }
+  document.body.removeChild(ta);
+}
+
+function updateStats() {
+  const total = allItems.length;
+  const done = allItems.filter(i => checked[i.id]).length;
+  document.getElementById('countText').textContent = `เตรียมแล้ว ${done} / ${total} รายการ`;
+  document.getElementById('progressBar').style.width = `${Math.round((done / total) * 100)}%`;
+}
+
+function render() {
+  const root = document.getElementById('listRoot');
+  const q = searchTerm.trim().toLowerCase();
+  let html = '';
+  let renderedCount = 0;
+
+  for (const sec of SECTIONS) {
+    if (activeCat !== 'all' && activeCat !== 'todo' && activeCat !== sec.id) continue;
+    const filtered = sec.items.filter(item => {
+      if (activeCat === 'todo' && checked[item.id]) return false;
+      if (!q) return true;
+      return (item.name + ' ' + item.spec + ' ' + item.qty + ' ' + (item.query || '')).toLowerCase().includes(q);
+    });
+    if (!filtered.length) continue;
+
+    html += `<div class="section-title"><h2>${sec.title}</h2><span>${sec.sub}</span></div>`;
+    for (const item of filtered) {
+      renderedCount++;
+      const isChk = !!checked[item.id];
+      const warnBadge = item.warn ? `<span class="badge badge-warn">! ${item.warn}</span>` : '';
+      const shopLink = item.link
+        ? `<a class="mini-btn shop" href="${item.link}" target="_blank" rel="noopener">เปิดลิงก์ Shopee</a>`
+        : '';
+      html += `
+        <div class="card ${isChk ? 'checked' : ''}" data-id="${item.id}">
+          <div class="chk-wrap">
+            <input class="chk" type="checkbox" ${isChk ? 'checked' : ''} aria-label="${item.name}">
+          </div>
+          <div class="card-body">
+            <div class="card-head">
+              <div class="item-name">${item.name}</div>
+            </div>
+            <div class="badges">
+              <span class="badge badge-qty">${item.qty}</span>
+              <span class="badge badge-price">${item.price}</span>
+              ${warnBadge}
+            </div>
+            <div class="item-spec">${item.spec}</div>
+            <div class="card-actions">
+              <button class="mini-btn copy-q" type="button" data-q="${item.query.replace(/"/g, '&quot;')}">คัดลอกคำค้น</button>
+              ${shopLink}
+            </div>
+          </div>
+        </div>`;
+    }
+  }
+
+  if (!renderedCount) {
+    html = `<div class="empty">${activeCat === 'todo' ? 'ติ๊กครบทุกรายการแล้ว!' : 'ไม่พบรายการที่ค้นหา'}</div>`;
+  }
+  root.innerHTML = html;
+  updateStats();
+}
+
+document.getElementById('listRoot').addEventListener('click', (e) => {
+  const copyBtn = e.target.closest('.copy-q');
+  if (copyBtn) {
+    e.stopPropagation();
+    copyText(copyBtn.dataset.q, 'คัดลอกคำค้นแล้ว: ' + copyBtn.dataset.q);
+    return;
+  }
+  if (e.target.closest('a')) return;
+  const card = e.target.closest('.card');
+  if (!card) return;
+  const id = card.dataset.id;
+  if (e.target.classList.contains('chk')) {
+    checked[id] = e.target.checked;
+  } else {
+    checked[id] = !checked[id];
+  }
+  saveState();
+  render();
+});
+
+document.getElementById('tabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab');
+  if (!btn) return;
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  activeCat = btn.dataset.cat;
+  render();
+});
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  searchTerm = e.target.value;
+  render();
+});
+
+document.getElementById('copyTodoBtn').addEventListener('click', () => {
+  const lines = ['รายการอุปกรณ์ที่ต้องซื้อ (IYPT 2027 #8):'];
+  let count = 0;
+  for (const sec of SECTIONS) {
+    const todo = sec.items.filter(i => !checked[i.id]);
+    if (!todo.length) continue;
+    lines.push('\n' + sec.title);
+    for (const item of todo) {
+      count++;
+      lines.push(`- ${item.name} [${item.qty}] (${item.price})`);
+    }
+  }
+  if (!count) {
+    showToast('ซื้อครบทุกรายการแล้ว!');
+    return;
+  }
+  copyText(lines.join('\n'), `คัดลอกรายการที่เหลือ ${count} ข้อแล้ว`);
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (!confirm('ล้างเครื่องหมายติ๊กทั้งหมดใช่ไหม?')) return;
+  checked = {};
+  saveState();
+  render();
+  showToast('ล้างเครื่องหมายติ๊กแล้ว');
+});
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('themeBtn').textContent = theme === 'dark' ? 'โหมดสว่าง' : 'โหมดมืด';
+}
+let currentTheme = 'light';
+try { currentTheme = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) {}
+applyTheme(currentTheme);
+
+document.getElementById('themeBtn').addEventListener('click', () => {
+  currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(THEME_KEY, currentTheme); } catch (e) {}
+  applyTheme(currentTheme);
+});
+
+render();
+</script>
+</body>
+</html>
