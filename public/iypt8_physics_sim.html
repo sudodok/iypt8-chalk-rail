@@ -95,6 +95,10 @@
         <input id="slLr" type="range" min="8" max="24" step="1" value="20" />
       </div>
       <div class="ctrl">
+        <div class="ctrl-hdr"><span>ชอล์กโผล่ L_c</span><b id="valLc">25 mm</b></div>
+        <input id="slLc" type="range" min="15" max="35" step="1" value="25" />
+      </div>
+      <div class="ctrl">
         <div class="ctrl-hdr"><span>แรงเสียดทานจลน์ μ_k</span><b id="valMu">0.52</b></div>
         <input id="slMu" type="range" min="0.30" max="0.75" step="0.02" value="0.52" />
       </div>
@@ -187,8 +191,8 @@
       };
     }
 
-    function runRK4(vCmS, thetaDeg, FN0, rulerCm, muK, tTotal = 0.55) {
-      const p = systemParams(rulerCm, 25.0);
+    function runRK4(vCmS, thetaDeg, FN0, rulerCm, chalkMm, muK, tTotal = 0.55) {
+      const p = systemParams(rulerCm, chalkMm);
       const v = vCmS / 100.0;
       const phi = (90.0 - thetaDeg) * Math.PI / 180.0;
       const tphi = Math.tan(phi);
@@ -261,7 +265,7 @@
       return { p, ts, fns, zs, xs, i0, dt, fHz, lamMm, duty, pattern, fnMax };
     }
 
-    let state = { v: 15, th: 72, FN: 1.5, Lr: 20, mu: 0.52 };
+    let state = { v: 15, th: 72, FN: 1.5, Lr: 20, Lc: 25, mu: 0.52 };
     let sim = null;
     let sweepData = [];
 
@@ -270,6 +274,7 @@
       state.th = +$('slTh').value;
       state.FN = +$('slFN').value;
       state.Lr = +$('slLr').value;
+      state.Lc = +$('slLc').value;
       state.mu = +$('slMu').value;
 
       const side = state.th < 90 ? 'Leading' : (state.th === 90 ? 'Vertical' : 'Trailing');
@@ -277,9 +282,10 @@
       $('valTh').textContent = `${state.th}° (${side})`;
       $('valFN').textContent = state.FN.toFixed(1) + ' N';
       $('valLr').textContent = state.Lr + ' cm';
+      $('valLc').textContent = state.Lc + ' mm';
       $('valMu').textContent = state.mu.toFixed(2);
 
-      sim = runRK4(state.v, state.th, state.FN, state.Lr, state.mu, 0.55);
+      sim = runRK4(state.v, state.th, state.FN, state.Lr, state.Lc, state.mu, 0.55);
 
       const thC = Math.atan(1.0 / state.mu) * 180.0 / Math.PI;
       $('mPat').textContent = sim.pattern;
@@ -290,9 +296,9 @@
       $('mThC').textContent  = thC.toFixed(1) + '°';
       $('mKz').textContent   = Math.round(sim.p.k_z) + ' N/m';
 
-      // Sweep v = 5, 10, 15, 20, 25, 35 cm/s at current theta, FN, Lr, mu
+      // Sweep v = 5, 10, 15, 20, 25, 35 cm/s at current theta, FN, Lr, Lc, mu
       sweepData = [5, 10, 15, 20, 25, 35].map(vv => {
-        const r = runRK4(vv, state.th, state.FN, state.Lr, state.mu, 0.42);
+        const r = runRK4(vv, state.th, state.FN, state.Lr, state.Lc, state.mu, 0.42);
         return { v: vv, lam: r.lamMm, f: r.fHz, pat: r.pattern };
       });
 
@@ -553,8 +559,9 @@
       // White Robin chalk stick (protruding bottom end only!)
       ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 9; ctx.lineCap = 'butt';
       ctx.beginPath(); ctx.moveTo(cxTop, cyTop); ctx.lineTo(cxTip, cyTip); ctx.stroke();
-      // Green blind-end chalk sleeve wrapping upper 60%
-      const mx = cxTop + 0.58 * (cxTip - cxTop), my = cyTop + 0.58 * (cyTip - cyTop);
+      // Green blind-end chalk sleeve wrapping upper portion (varies with L_c!)
+      const sleeveFrac = Math.max(0.38, Math.min(0.76, 1.0 - state.Lc / 68.0));
+      const mx = cxTop + sleeveFrac * (cxTip - cxTop), my = cyTop + sleeveFrac * (cyTip - cyTop);
       ctx.strokeStyle = '#10b981'; ctx.lineWidth = 16;
       ctx.beginPath(); ctx.moveTo(cxTop, cyTop); ctx.lineTo(mx, my); ctx.stroke();
 
@@ -567,8 +574,8 @@
       requestAnimationFrame(drawAnim);
     }
 
-    function applyPreset(v, th, FN, Lr, mu, btnId) {
-      $('slV').value = v; $('slTh').value = th; $('slFN').value = FN; $('slLr').value = Lr; $('slMu').value = mu;
+    function applyPreset(v, th, FN, Lr, mu, btnId, Lc = 25) {
+      $('slV').value = v; $('slTh').value = th; $('slFN').value = FN; $('slLr').value = Lr; $('slLc').value = Lc; $('slMu').value = mu;
       document.querySelectorAll('.presets button').forEach(b => b.classList.remove('active'));
       $(btnId).classList.add('active');
       recalc();
@@ -579,7 +586,7 @@
     $('preVert').onclick  = () => applyPreset(15, 90, 1.5, 20, 0.52, 'preVert');
     $('preStiff').onclick = () => applyPreset(15, 72, 1.5, 10, 0.52, 'preStiff');
 
-    ['slV','slTh','slFN','slLr','slMu'].forEach(id => $(id).oninput = recalc);
+    ['slV','slTh','slFN','slLr','slLc','slMu'].forEach(id => $(id).oninput = recalc);
 
     recalc();
     requestAnimationFrame(drawAnim);
