@@ -170,8 +170,9 @@ export default function HomePage() {
               • <b>Support: ปิด (Off) ทุกชิ้น 100%</b> · <b>ห้ามกด Auto-Orient</b> (เปิด Brim 5 mm เฉพาะชิ้นยาว/สูง)
             </div>
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>ไฟล์ตารางบันทึกผล &amp; คำแนะนำพิมพ์</h3>
+              <h3 style={{ marginTop: 0 }}>ไฟล์โค้ด &amp; ตารางบันทึกผล</h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                <a className="dl-btn" href="/iypt8_esp32_controller.ino" download="iypt8_esp32_controller.ino">ดาวน์โหลดโค้ด ESP32 (.ino)</a>
                 <a className="dl-btn" href="/experiment_log_template.csv" download="experiment_log_template.csv">ตารางบันทึกผล Excel (.csv)</a>
               </div>
               <p style={{ fontSize: 12, color: 'var(--muted)', margin: '10px 0 0' }}>
@@ -181,11 +182,11 @@ export default function HomePage() {
           </div>
 
           <div className="card">
-            <h2>รายการชิ้นส่วน 3D ทั้ง 13 แบบ (0 Support)</h2>
+            <h2>รายการไฟล์ STL พร้อมพิมพ์ทั้ง 13 แบบ (0 Support)</h2>
             <div className="scroll-x">
               <table>
                 <thead>
-                  <tr><th>กลุ่ม</th><th>ไฟล์ STL</th><th>จำนวนพิมพ์</th><th>ขนาดพิมพ์ (mm)</th><th>รายละเอียด &amp; หน้าที่</th></tr>
+                  <tr><th>กลุ่ม</th><th>ไฟล์ STL</th><th>จำนวนพิมพ์</th><th>ขนาดพิมพ์ (mm)</th><th>รายละเอียด &amp; หน้าที่</th><th style={{ width: 110 }}>ดาวน์โหลด</th></tr>
                 </thead>
                 <tbody>
                   {STLS.map((s, i) => (
@@ -195,6 +196,7 @@ export default function HomePage() {
                       <td><b>{s[2]}</b></td>
                       <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{s[3]}</td>
                       <td style={{ color: 'var(--muted)' }}>{s[4]}</td>
+                      <td><a className="dl-btn" href={`/${s[1]}`} download={s[1]}>ดาวน์โหลด</a></td>
                     </tr>
                   ))}
                 </tbody>
